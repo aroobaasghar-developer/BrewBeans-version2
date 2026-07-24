@@ -934,19 +934,80 @@ $(document).ready(function () {
 
     // Spring pop-in for menu cards as they scroll into view, staggered by column.
     // Motion.js vanilla passes the element directly to the callback (not an IntersectionObserverEntry).
-    function animateMenuItemsIn() {
+    // Scoped to a specific set of cards so "Show more" can reveal only the newly
+    // appended ones without re-observing (and re-flashing) the cards already shown.
+    function revealCards(elements) {
+        // Filter to element nodes only: building cards from an HTML string leaves
+        // whitespace text nodes in the jQuery set, and IntersectionObserver
+        // (inside Motion.inView) throws on anything that isn't an Element.
+        const els = $(elements).toArray().filter((el) => el.nodeType === 1);
         if (!window.Motion) {
-            $('#menuGrid .motion-pop').css('opacity', 1);
+            els.forEach((el) => { el.style.opacity = 1; });
             return;
         }
-        Motion.inView('#menuGrid .motion-pop', (element) => {
-            const column = $(element).index();
-            Motion.animate(
-                element,
-                { opacity: [0, 1], scale: [0.85, 1], y: [30, 0] },
-                { duration: 0.5, delay: (column % 4) * 0.08, easing: [0.22, 1, 0.36, 1] }
-            );
+        els.forEach((element) => {
+            Motion.inView(element, () => {
+                const column = $(element).index();
+                Motion.animate(
+                    element,
+                    { opacity: [0, 1], scale: [0.85, 1], y: [30, 0] },
+                    { duration: 0.5, delay: (column % 4) * 0.08, easing: [0.22, 1, 0.36, 1] }
+                );
+            });
         });
+    }
+
+    function animateMenuItemsIn() {
+        revealCards('#menuGrid .motion-pop');
+    }
+
+    // How many cards to reveal per page. Keeps the initial Menu view short
+    // (reviewer flagged 40+ items all loading at once) with a "Show more" button
+    // that appends the next batch. The list that "Show more" pages through is
+    // cached so the button can extend it without re-filtering.
+    const MENU_PAGE_SIZE = 8;
+    let menuShownCount = MENU_PAGE_SIZE;
+    let menuFilteredCache = [];
+
+    function menuCardHtml(item) {
+        const _b = dynamicBadgeMap[item.id];
+        const badgeHtml = _b
+            ? `<span class="menu-item-tag ${_b.cls}">${_b.label}</span>`
+            : item.is_popular ? '<span class="menu-item-tag badge-popular">⭐ Popular</span>' : '';
+        return `
+            <div class="col-6 col-md-6 col-lg-3 motion-pop">
+                <div class="menu-item" data-id="${item.id}">
+                    <div class="menu-item-img">
+                        ${pictureImg(item.image, item.name, 'loading="lazy" width="600" height="600"')}
+                        <span class="menu-item-badge">${escapeHtml(item.category.replace('-', ' '))}</span>
+                        ${badgeHtml}
+                    </div>
+                    <div class="menu-item-content">
+                        <h3 class="menu-item-name">${escapeHtml(item.name)}</h3>
+                        <p class="menu-item-desc">${escapeHtml(item.description)}</p>
+                        <div class="menu-item-footer">
+                            <span class="menu-item-price">Rs. ${item.price}</span>
+                            <button class="btn-add-cart" data-id="${item.id}">
+                                <i class="bi bi-plus-lg"></i> Add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // Show/hide + label the "Show more" button for the current filtered list.
+    function updateMenuMore() {
+        const $wrap = $('#menuMoreWrap');
+        if (!$wrap.length) return;
+        const remaining = menuFilteredCache.length - menuShownCount;
+        if (remaining > 0) {
+            $('#menuLoadMoreCount').text(remaining);
+            $wrap.show();
+        } else {
+            $wrap.hide();
+        }
     }
 
     function renderMenu(filter = 'all') {
@@ -958,45 +1019,26 @@ $(document).ready(function () {
             item.name.toLowerCase().includes(q) || (item.description || '').toLowerCase().includes(q)
         );
 
+        // A new filter/search is a fresh view — reset back to the first page.
+        menuFilteredCache = filteredItems;
+        menuShownCount = MENU_PAGE_SIZE;
+
         function populateGrid() {
             $grid.empty();
 
             if (!filteredItems.length) {
                 $grid.html('<div class="col-12 text-center py-5 text-muted"><i class="bi bi-search" style="font-size:2rem"></i><p class="mt-3">No items found for "<strong>' + $('<span>').text(q).html() + '</strong>"</p></div>');
+                updateMenuMore();
                 return;
             }
 
-            filteredItems.forEach((item) => {
-                const _b = dynamicBadgeMap[item.id];
-                const badgeHtml = _b
-                    ? `<span class="menu-item-tag ${_b.cls}">${_b.label}</span>`
-                    : item.is_popular ? '<span class="menu-item-tag badge-popular">⭐ Popular</span>' : '';
-                const html = `
-                    <div class="col-6 col-md-6 col-lg-3 motion-pop">
-                        <div class="menu-item" data-id="${item.id}">
-                            <div class="menu-item-img">
-                                ${pictureImg(item.image, item.name, 'loading="lazy" width="600" height="600"')}
-                                <span class="menu-item-badge">${escapeHtml(item.category.replace('-', ' '))}</span>
-                                ${badgeHtml}
-                            </div>
-                            <div class="menu-item-content">
-                                <h3 class="menu-item-name">${escapeHtml(item.name)}</h3>
-                                <p class="menu-item-desc">${escapeHtml(item.description)}</p>
-                                <div class="menu-item-footer">
-                                    <span class="menu-item-price">Rs. ${item.price}</span>
-                                    <button class="btn-add-cart" data-id="${item.id}">
-                                        <i class="bi bi-plus-lg"></i> Add
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
-                $grid.append(html);
+            filteredItems.slice(0, menuShownCount).forEach((item) => {
+                $grid.append(menuCardHtml(item));
             });
 
             $grid.fadeTo(250, 1);
             animateMenuItemsIn();
+            updateMenuMore();
         }
 
         // Crossfade instead of an abrupt swap when switching filters
@@ -1149,6 +1191,19 @@ $(document).ready(function () {
         $(this).addClass('active');
         const filter = $(this).data('filter');
         renderMenu(filter);
+    });
+
+    // Show more — append the next page without disturbing the cards already on
+    // screen (so no re-fade/re-animate of existing items), then reveal just the
+    // new ones. No auto-scroll: the button sits right under the new cards.
+    $('#menuLoadMore').on('click', function () {
+        const prev = menuShownCount;
+        menuShownCount = Math.min(menuShownCount + MENU_PAGE_SIZE, menuFilteredCache.length);
+        const newCards = menuFilteredCache.slice(prev, menuShownCount)
+            .map(menuCardHtml).join('');
+        const $added = $(newCards).appendTo('#menuGrid');
+        revealCards($added);
+        updateMenuMore();
     });
 
     // Category card click

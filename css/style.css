@@ -1560,6 +1560,68 @@ html.bb-no-splash #loading-screen {
 /* ============================================
    MENU SECTION
    ============================================ */
+/* ── Show more ──
+   Reveals the next page of menu cards. On-brand outline pill that fills green
+   on hover with a small lift; the chevron nudges down to reinforce "more below",
+   and the +N count tells the customer how many items are still hidden. */
+.menu-more {
+    margin-top: 2.5rem;
+}
+
+.btn-load-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 1.6rem;
+    font-family: var(--font-primary, inherit);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--primary);
+    background: rgba(15, 61, 46, 0.06);
+    border: 1.5px solid rgba(15, 61, 46, 0.20);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease,
+                transform 0.14s ease, box-shadow 0.2s ease;
+}
+
+.btn-load-more:hover,
+.btn-load-more:focus-visible {
+    color: #fff;
+    background: linear-gradient(135deg, var(--secondary-light, #3DAF6E) 0%, var(--secondary, #2E8B57) 100%);
+    border-color: transparent;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(46, 139, 87, 0.28);
+}
+.btn-load-more:active { transform: translateY(0); box-shadow: 0 2px 6px rgba(46, 139, 87, 0.22); }
+.btn-load-more:focus-visible { outline: 2px solid var(--secondary, #2E8B57); outline-offset: 2px; }
+
+.btn-load-more .menu-more-count {
+    font-weight: 700;
+    font-size: 0.82rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(15, 61, 46, 0.10);
+    color: inherit;
+}
+.btn-load-more:hover .menu-more-count,
+.btn-load-more:focus-visible .menu-more-count {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.btn-load-more .bi {
+    font-size: 1rem;
+    transition: transform 0.2s ease;
+}
+.btn-load-more:hover .bi { transform: translateY(2px); }
+
+@media (prefers-reduced-motion: reduce) {
+    .btn-load-more,
+    .btn-load-more .bi { transition: none; }
+    .btn-load-more:hover { transform: none; }
+    .btn-load-more:hover .bi { transform: none; }
+}
+
 .menu-search-bar {
     display: flex;
     align-items: center;

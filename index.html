@@ -570,6 +570,15 @@
             <div class="row g-4" id="menuGrid">
                 <!-- Items will be rendered by JavaScript -->
             </div>
+
+            <!-- Show more (revealed by JS only when the filtered list has more) -->
+            <div class="menu-more text-center" id="menuMoreWrap" style="display:none;">
+                <button class="btn-load-more" id="menuLoadMore" type="button">
+                    <span>Show more</span>
+                    <span class="menu-more-count">+<span id="menuLoadMoreCount">0</span></span>
+                    <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
     </section>
 

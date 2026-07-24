@@ -772,19 +772,61 @@ $(document).ready(function () {
     //     // Close mobile menu
     //     $('.navbar-collapse').collapse('hide');
     // });
+    // Smoothly scroll an element to just under the fixed navbar.
+    //
+    // Why this isn't a one-line scrollTo: content *above* the target can grow
+    // after the click — the async Fan Favourites section flipping from
+    // display:none to visible once its DB fetch returns, late menu/shop content,
+    // images and web fonts finishing layout. A single pre-computed scroll then
+    // lands short: the section stops partway under the nav, so the link looks
+    // like it "did nothing" until a second click (by which time the layout has
+    // settled). So after the initial scroll we re-align a few times as things
+    // settle, and bail out the instant the user scrolls themselves so we never
+    // fight their input.
+    let scrollSettleId = 0;
+    function smoothScrollToEl(target) {
+        if (!target) return;
+        const myId = ++scrollSettleId;
+
+        const alignNow = () => {
+            const y = target.getBoundingClientRect().top + window.scrollY - NAV_SCROLL_OFFSET;
+            window.scrollTo({ top: y, behavior: 'smooth' });
+        };
+        alignNow();
+
+        let aborted = false;
+        const abort = () => { aborted = true; };
+        // A real user scroll (wheel/touch/keys) cancels the auto-correction.
+        window.addEventListener('wheel', abort, { passive: true, once: true });
+        window.addEventListener('touchmove', abort, { passive: true, once: true });
+        window.addEventListener('keydown', abort, { once: true });
+        const cleanup = () => {
+            window.removeEventListener('wheel', abort);
+            window.removeEventListener('touchmove', abort);
+            window.removeEventListener('keydown', abort);
+        };
+
+        let tries = 0;
+        const settle = () => {
+            // Superseded by a newer scroll, or the user took over — stop.
+            if (aborted || myId !== scrollSettleId) { cleanup(); return; }
+            const drift = target.getBoundingClientRect().top - NAV_SCROLL_OFFSET;
+            if (Math.abs(drift) > 2) alignNow();
+            if (++tries < 6) setTimeout(settle, 180);
+            else cleanup();
+        };
+        setTimeout(settle, 180);
+    }
+
     // Smooth scrolling for nav links - FIXED VERSION
     $('a[href^="#"]').on('click', function (e) {
         // Only handle if it's a nav-link (not dropdown toggles or other anchors)
         if (!$(this).hasClass('nav-link')) return;
 
         e.preventDefault();
-        const target = document.querySelector(this.getAttribute('href'));
-        if (target) {
-            const y = target.getBoundingClientRect().top + window.scrollY - NAV_SCROLL_OFFSET;
-            window.scrollTo({ top: y, behavior: 'smooth' });
-        }
 
-        // Close mobile menu using Bootstrap's API properly
+        // Close mobile menu first so its collapse animation finishes shifting the
+        // layout before we lock onto the target, then scroll.
         const navbarCollapse = document.querySelector('.navbar-collapse');
         if (navbarCollapse && navbarCollapse.classList.contains('show')) {
             const bsCollapse = bootstrap.Collapse.getInstance(navbarCollapse);
@@ -794,6 +836,8 @@ $(document).ready(function () {
                 $(navbarCollapse).collapse('hide');
             }
         }
+
+        smoothScrollToEl(document.querySelector(this.getAttribute('href')));
     });
 
     // ==========================================
@@ -1113,8 +1157,9 @@ $(document).ready(function () {
         $('.filter-btn').removeClass('active');
         $(`.filter-btn[data-filter="${category}"]`).addClass('active');
         renderMenu(category);
-        const menuEl = document.getElementById('menu');
-        if (menuEl) window.scrollTo({ top: menuEl.getBoundingClientRect().top + window.scrollY - NAV_SCROLL_OFFSET, behavior: 'smooth' });
+        // renderMenu() re-lays the grid (and its images), so scroll with the
+        // settle-correction rather than a one-shot that could land short.
+        smoothScrollToEl(document.getElementById('menu'));
     });
 
     // ==========================================
@@ -1598,8 +1643,7 @@ $(document).ready(function () {
         $('#cartSidebar').removeClass('open');
         $('#cartOverlay').removeClass('show');
         $('body').css('overflow', '');
-        const menuEl2 = document.getElementById('menu');
-        if (menuEl2) window.scrollTo({ top: menuEl2.getBoundingClientRect().top + window.scrollY - NAV_SCROLL_OFFSET, behavior: 'smooth' });
+        smoothScrollToEl(document.getElementById('menu'));
     });
 
     // ==========================================

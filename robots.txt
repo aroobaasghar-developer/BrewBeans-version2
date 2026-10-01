@@ -5,4 +5,4 @@ Disallow: /admin-dashboard.html
 Disallow: /order-tracking.html
 Allow: /
 
-Sitemap: https://brewbeans.pk/sitemap.xml
+Sitemap: https://brewbeans-seven.vercel.app/sitemap.xml

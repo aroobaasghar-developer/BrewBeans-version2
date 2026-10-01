@@ -1150,7 +1150,7 @@ $(document).ready(function () {
         const $grid = $('#menuGrid');
         $grid.html('<div class="col-12 text-center py-5"><div class="spinner-border text-success" role="status"></div><p class="mt-3 text-muted">Loading menu...</p></div>');
 
-        const [{ data, error }, { data: badgeRows }] = await Promise.all([
+        let [{ data, error }, { data: badgeRows }] = await Promise.all([
             supabaseClient.from('menu_items').select('*').eq('is_available', true).order('id'),
             supabaseClient.rpc('get_menu_badges')
         ]);
@@ -1162,8 +1162,11 @@ $(document).ready(function () {
         });
 
         if (error || !data || !data.length) {
-            $grid.html('<div class="col-12 text-center py-5 text-muted">Menu unavailable. Please try again later.</div>');
-            return;
+            if (!Array.isArray(window.BB_FALLBACK_MENU) || !window.BB_FALLBACK_MENU.length) {
+                $grid.html('<div class="col-12 text-center py-5 text-muted">Menu unavailable. Please try again later.</div>');
+                return;
+            }
+            data = window.BB_FALLBACK_MENU;
         }
 
         menuItems = data;
